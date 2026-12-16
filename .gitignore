@@ -1,5 +1,11 @@
-node_modules/
+npm-debug.log*
+
 .env
 .env.*
 !.env.example
-npm-debug.log*
+
+# Le fichier Compose local contient des mots de passe.
+/compose.yaml
+
+/a.out
+*.bundle
