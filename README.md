@@ -1,43 +1,29 @@
-# Redis — API de produits
+# TP Express, MongoDB et Redis
 
-Cette API Express importe les produits de DummyJSON dans MongoDB. Redis garde les pages consultées en mémoire pendant 60 secondes. Chaque réponse de lecture indique la source des produits et la durée de la requête.
+L’API importe les produits de DummyJSON dans MongoDB et garde chaque page de résultats dans Redis pendant 60 secondes. Les deux routes sont dans [server.js](redis-mongodb-api/server.js).
 
-## Lancer le projet
+## Démarrer
 
-Installer Node.js 22.17 ou plus récent, puis démarrer MongoDB et Redis. Depuis la racine du dépôt `Redis`, exécuter ces commandes dans PowerShell.
+Avec Node.js 22.17 ou plus récent, démarrer MongoDB sur le port 27017 et Redis sur le port 6379. Si les services utilisent une autre adresse ou exigent un mot de passe, copier `.env.example` dans `.env` dans le dossier de l’API et adapter `MONGO_URI` ou `REDIS_URL`.
 
-```powershell
+```sh
 cd redis-mongodb-api
 npm ci
-if (!(Test-Path .env)) { Copy-Item src/.env.example .env }
-```
-
-Dans `.env`, régler `MONGO_URI` et `REDIS_URL` pour les deux services. La base utilisée par défaut est `redis_tp`. Si MongoDB exige un mot de passe, utiliser un compte ayant le rôle `readWrite` sur cette base. Pour un compte créé dans `admin`, l’URI prend la forme `mongodb://utilisateur:mot-de-passe@localhost:27017/?authSource=admin`.
-
-```powershell
 npm start
 ```
 
-Le serveur écoute sur le port 3000 par défaut. Garder ce terminal ouvert et utiliser un second terminal PowerShell pour les exemples ci-dessous.
+## Tester les deux routes
 
-## Importer les produits
+1. Importer le catalogue. `inserted` indique le nombre de nouveaux produits. Répéter la commande renvoie `{"inserted":0}` si le catalogue est identique.
 
-```powershell
-Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/seed/products'
-```
+   ```sh
+   curl -X POST http://localhost:3000/seed/products
+   ```
 
-`POST /seed/products` télécharge le catalogue complet et ajoute les produits dont l’identifiant DummyJSON est absent de MongoDB. Le champ `inserted` indique le nombre d’ajouts. Un deuxième import du même catalogue renvoie `{"inserted":0}`.
+2. Lire cinq produits après les dix premiers, dans l’ordre des identifiants.
 
-## Lire une page et vérifier le cache
+   ```sh
+   curl "http://localhost:3000/products?limit=5&skip=10"
+   ```
 
-```powershell
-$url = 'http://localhost:3000/products?limit=5&skip=10'
-$page = Invoke-RestMethod $url
-$page.products | Select-Object id, title, price
-$page | Select-Object cache, duration
-Invoke-RestMethod $url | Select-Object cache, duration
-```
-
-`GET /products` trie les produits par identifiant croissant. Dans cet exemple, `skip=10` saute les dix premiers et `limit=5` renvoie les cinq suivants. Par défaut, `skip=0` et `limit=30`. Utiliser `limit=0` pour lire tous les produits à partir de la position choisie.
-
-Avec Redis connecté et une URL encore absente du cache, le premier appel affiche `MISS` car les produits proviennent de MongoDB. Répéter la même URL dans les 60 secondes affiche `HIT` car Redis fournit la page. Dans les deux cas, `duration` mesure le temps de traitement de l’appel en millisecondes. Chaque URL a sa propre entrée en cache.
+   Le premier appel à cette URL renvoie `products`, `cache: "MISS"` et `duration` en millisecondes. Répéter la commande dans les 60 secondes renvoie `cache: "HIT"` avec la durée de cette nouvelle requête. Sans paramètres, l’API renvoie les 30 premiers produits.
